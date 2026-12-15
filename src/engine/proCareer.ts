@@ -257,8 +257,12 @@ export function advanceProWeek(state: ProCareerState, player: Player): { state: 
   const impact = Math.round((Math.min(38, starts) * .11 + Math.min(22, contribution) * .19 -
     (starts < 8 ? 3 : 0)) * youthPrime)
   const reputation = seasonEnd ? Math.max(0, Math.min(100, (player.reputation ?? 20) + (state.freeAgentSinceWeek === undefined ? impact : -2))) : player.reputation
+  // The manager relationship feeds the existing coach-trust pathway, so
+  // sustained confidence (or a breakdown in trust) has real selection impact
+  // without creating a second, competing selection system.
+  const managerConfidence = ((state.manager?.trust ?? 50) - 50) / 10
   const coachTrust = seasonEnd ? Math.max(0, Math.min(100, (player.coachTrust ?? 50) +
-    (starts >= 24 ? 5 : starts >= 10 ? 1 : -6))) : player.coachTrust
+    (starts >= 24 ? 5 : starts >= 10 ? 1 : -6) + Math.round(managerConfidence))) : player.coachTrust
   return {
     state: scheduleSeniorInternational({ ...forfeitSeniorInternational(state), world, seasonRecords, clubObjective,
       seasonLeagueGoals:seasonEnd?0:state.seasonLeagueGoals,

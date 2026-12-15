@@ -1,4 +1,5 @@
 import { recordProRelationship } from './proRelationships'
+import { createProManager, reviewManagerMatch, type ProManagerState } from './proManager'
 import type { Player } from '../types/player'
 import type { LeagueWorld, Division, Fixture } from './league'
 import { batchSimDivisionRound, recordPlayerMatchResult, resetSchoolLeagueSeason } from './league'
@@ -74,6 +75,8 @@ export interface ProCareerState {
   payStatements?: ProPayStatement[]
   pendingBonus?: number
   relationships?: import('./proRelationships').ProRelationshipLedger
+  /** Persistent club manager relationship, introduced additively for legacy-save safety. */
+  manager?: ProManagerState
   scouting?: { requestedWeek: number; readyWeek: number; status: 'searching'|'ready'; candidates: ProMarketOffer[] } | null
   marketOffers?: ProMarketOffer[]
   talks?: { offer: ProMarketOffer; readyWeek: number; countered: boolean; stage?: 'personal'|'club-review'|'medical'|'ready'|'rejected'; history?: string[]; clubDecisionWeek?: number; medicalWeek?: number; rejectionReason?: string } | null
@@ -142,7 +145,7 @@ export function createProCareer(clubName: string, prestige = 4, associationId = 
   }
   const standings = teams.map(team => ({ teamId: team.id, teamName: team.name, teamShort: team.short, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, points: 0 }))
   const division: Division = { tier: 1, teams, standings, fixtures: rounds, matchRecords: [] }
-  return { associationId, openingTier:tier, world: { divisions: { 1: division, 2: { ...division, teams: [], standings: [], fixtures: [], matchRecords: [] }, 3: { ...division, teams: [], standings: [], fixtures: [], matchRecords: [] } }, playerDivision: 1, playerTeamId: own.id, kind: 'pro' }, season: 1, week: 1, welcomed: false }
+  return { associationId, openingTier:tier, world: { divisions: { 1: division, 2: { ...division, teams: [], standings: [], fixtures: [], matchRecords: [] }, 3: { ...division, teams: [], standings: [], fixtures: [], matchRecords: [] } }, playerDivision: 1, playerTeamId: own.id, kind: 'pro' }, season: 1, week: 1, welcomed: false, manager: createProManager(clubName, associationId) }
 }
 
 /** Professional calendars follow the number of fixtures in their competition.
@@ -188,11 +191,12 @@ export function resolveProMatch(state: ProCareerState, player: Player, result: {
       result.home ? result.scored : result.conceded, result.home ? result.conceded : result.scored,
       scheduled.id, state.activeCompetitionId)
     : state.backgroundWorld
+  const manager = reviewManagerMatch(state.manager, { rating: result.rating, minutes: result.minutes, yellowCards: result.yellowCards, redCarded: result.redCarded, goals: result.goals, assists: result.assists, week: state.week })
   const relationships = opponentClub ? recordProRelationship(state.relationships, {
     id: `fixture:${scheduled.id}:${opponentClub}`, clubId: opponentClub, kind: 'fixture',
     description: `${result.scored}-${result.conceded} against ${result.opponent.name}` },
     result.scored > result.conceded ? 'win' : result.scored < result.conceded ? 'loss' : 'draw') : state.relationships
-  return { state: { ...state, world, backgroundWorld, relationships, resolvedWeek: state.week,
+  return { state: { ...state, world, backgroundWorld, relationships, manager, resolvedWeek: state.week,
     seasonLeagueGoals:(state.seasonLeagueGoals??0)+result.goals,
     seasonLeagueAssists:(state.seasonLeagueAssists??0)+result.assists,
     seasonLeagueAppearances:(state.seasonLeagueAppearances??0)+(result.minutes>0?1:0) },

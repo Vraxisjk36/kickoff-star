@@ -132,6 +132,17 @@ export default function ProTabs({ player, tab, onGoTo, onOpenInbox, onOpenEnergy
   return <div className="flex flex-col gap-2.5 stagger-children">
     {tab === 'home' ? <>
       {header}
+      {pro.manager && <section className="rounded-xl border border-ks-gold/30 bg-[#151810] p-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0"><p className="text-[10px] font-display tracking-wider text-ks-gold">YOUR MANAGER</p>
+            <h2 className="mt-1 text-base font-display text-ks-ink">{pro.manager.name}</h2>
+            <p className="mt-0.5 text-[10px] uppercase tracking-wide text-ks-muted">{pro.manager.style.replace('-', ' ')}</p>
+          </div>
+          <div className="shrink-0 text-right"><strong className="text-lg font-display text-ks-gold">{pro.manager.trust}</strong><p className="text-[9px] text-ks-muted">TRUST / 100</p></div>
+        </div>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/50"><div className="h-full rounded-full bg-ks-gold" style={{width: `${pro.manager.trust}%`}} /></div>
+        <p className="mt-2 text-xs text-ks-muted">{pro.manager.recentReviews.at(-1)?.text ?? 'Your manager is still forming an opinion of you.'}</p>
+      </section>}
       <nav aria-label="Home sections" className="grid grid-cols-3 gap-1 rounded-xl border border-ks-border p-1 bg-[#0f120e]">
         {(['overview','schedule','updates'] as const).map(view=><button key={view} onClick={()=>setHomeView(view)} aria-current={homeView===view?'page':undefined} className={`rounded-lg min-h-11 py-2.5 text-[11px] font-display uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ks-gold ${homeView===view?'bg-ks-gold text-ks-black':'text-ks-muted'}`}>{view}</button>)}
       </nav>

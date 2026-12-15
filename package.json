@@ -16,7 +16,8 @@
     "audit:academy-rhythm": "node --import tsx scripts/auditAcademyRhythm.ts && node --import tsx scripts/auditWorldSchools.ts && node --import tsx scripts/auditContinentalWorld.ts && node --import tsx scripts/auditGazetteWorld.ts && node --import tsx scripts/auditGazetteUpgrade.ts",
     "audit:graduate-careers": "node --import tsx scripts/auditGraduateCareers.ts",
     "audit:pro-career": "node --import tsx scripts/auditProManager.ts && node --import tsx scripts/auditGraduateCareers.ts && node --import tsx scripts/auditProCareerLegacy.ts && node --import tsx scripts/auditProInternationalMoments.ts && node --import tsx scripts/auditProPress.ts && node --import tsx scripts/auditProRelationships.ts && node --import tsx scripts/auditProCareerPhase2.ts && node --import tsx scripts/auditWorldwideInternational.ts && node --import tsx scripts/auditProLifestyle.ts && node --import tsx scripts/auditProSponsorship.ts",
-    "audit:pro-pyramids": "node --import tsx scripts/auditFirstTenPyramids.ts && node --import tsx scripts/auditAllProLeagues.ts && node --import tsx scripts/auditGroupedPyramids.ts && node --import tsx scripts/auditDeepPyramids.ts && node --import tsx scripts/auditPromotionPlayoffs.ts && node --import tsx scripts/auditLeagueRules.ts && node --import tsx scripts/auditSeniorContinental.ts"
+    "audit:pro-pyramids": "node --import tsx scripts/auditFirstTenPyramids.ts && node --import tsx scripts/auditAllProLeagues.ts && node --import tsx scripts/auditGroupedPyramids.ts && node --import tsx scripts/auditDeepPyramids.ts && node --import tsx scripts/auditPromotionPlayoffs.ts && node --import tsx scripts/auditLeagueRules.ts && node --import tsx scripts/auditSeniorContinental.ts",
+    "audit:pro-dressing-room": "node --import tsx scripts/auditProDressingRoom.ts"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.0.0",

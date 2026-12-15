@@ -191,7 +191,8 @@ export function resolveProMatch(state: ProCareerState, player: Player, result: {
       result.home ? result.scored : result.conceded, result.home ? result.conceded : result.scored,
       scheduled.id, state.activeCompetitionId)
     : state.backgroundWorld
-  const manager = reviewManagerMatch(state.manager, { rating: result.rating, minutes: result.minutes, yellowCards: result.yellowCards, redCarded: result.redCarded, goals: result.goals, assists: result.assists, week: state.week })
+  const managerBase = state.manager ?? createProManager(state.world.divisions[1].teams.find(team => team.id === state.world.playerTeamId)?.name ?? 'Club', state.associationId ?? 'eng')
+  const manager = reviewManagerMatch(managerBase, { rating: result.rating, minutes: result.minutes, yellowCards: result.yellowCards, redCarded: result.redCarded, goals: result.goals, assists: result.assists, week: state.week })
   const relationships = opponentClub ? recordProRelationship(state.relationships, {
     id: `fixture:${scheduled.id}:${opponentClub}`, clubId: opponentClub, kind: 'fixture',
     description: `${result.scored}-${result.conceded} against ${result.opponent.name}` },

@@ -1,5 +1,6 @@
 import { recordProRelationship } from './proRelationships'
 import { createProManager, reviewManagerMatch, type ProManagerState } from './proManager'
+import { createDressingRoom, recordDressingRoomMatch, type DressingRoomState } from './proDressingRoom'
 import type { Player } from '../types/player'
 import type { LeagueWorld, Division, Fixture } from './league'
 import { batchSimDivisionRound, recordPlayerMatchResult, resetSchoolLeagueSeason } from './league'
@@ -77,6 +78,8 @@ export interface ProCareerState {
   relationships?: import('./proRelationships').ProRelationshipLedger
   /** Persistent club manager relationship, introduced additively for legacy-save safety. */
   manager?: ProManagerState
+  /** Persistent teammate chemistry; absent in older saves and initialized on demand. */
+  dressingRoom?: DressingRoomState
   scouting?: { requestedWeek: number; readyWeek: number; status: 'searching'|'ready'; candidates: ProMarketOffer[] } | null
   marketOffers?: ProMarketOffer[]
   talks?: { offer: ProMarketOffer; readyWeek: number; countered: boolean; stage?: 'personal'|'club-review'|'medical'|'ready'|'rejected'; history?: string[]; clubDecisionWeek?: number; medicalWeek?: number; rejectionReason?: string } | null
@@ -145,7 +148,7 @@ export function createProCareer(clubName: string, prestige = 4, associationId = 
   }
   const standings = teams.map(team => ({ teamId: team.id, teamName: team.name, teamShort: team.short, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, points: 0 }))
   const division: Division = { tier: 1, teams, standings, fixtures: rounds, matchRecords: [] }
-  return { associationId, openingTier:tier, world: { divisions: { 1: division, 2: { ...division, teams: [], standings: [], fixtures: [], matchRecords: [] }, 3: { ...division, teams: [], standings: [], fixtures: [], matchRecords: [] } }, playerDivision: 1, playerTeamId: own.id, kind: 'pro' }, season: 1, week: 1, welcomed: false, manager: createProManager(clubName, associationId) }
+  return { associationId, openingTier:tier, world: { divisions: { 1: division, 2: { ...division, teams: [], standings: [], fixtures: [], matchRecords: [] }, 3: { ...division, teams: [], standings: [], fixtures: [], matchRecords: [] } }, playerDivision: 1, playerTeamId: own.id, kind: 'pro' }, season: 1, week: 1, welcomed: false, manager: createProManager(clubName, associationId), dressingRoom: createDressingRoom(own.id, own.notablePlayers) }
 }
 
 /** Professional calendars follow the number of fixtures in their competition.
@@ -193,11 +196,16 @@ export function resolveProMatch(state: ProCareerState, player: Player, result: {
     : state.backgroundWorld
   const managerBase = state.manager ?? createProManager(state.world.divisions[1].teams.find(team => team.id === state.world.playerTeamId)?.name ?? 'Club', state.associationId ?? 'eng')
   const manager = reviewManagerMatch(managerBase, { rating: result.rating, minutes: result.minutes, yellowCards: result.yellowCards, redCarded: result.redCarded, goals: result.goals, assists: result.assists, week: state.week })
+  const dressingRoom = recordDressingRoomMatch(state.dressingRoom, { clubId: state.world.playerTeamId,
+    roster: state.world.divisions[1].teams.find(team => team.id === state.world.playerTeamId)?.notablePlayers ?? [],
+    matchId: scheduled.id, week: state.week, won: result.scored > result.conceded,
+    drew: result.scored === result.conceded, rating: result.rating, goals: result.goals,
+    assists: result.assists, minutes: result.minutes })
   const relationships = opponentClub ? recordProRelationship(state.relationships, {
     id: `fixture:${scheduled.id}:${opponentClub}`, clubId: opponentClub, kind: 'fixture',
     description: `${result.scored}-${result.conceded} against ${result.opponent.name}` },
     result.scored > result.conceded ? 'win' : result.scored < result.conceded ? 'loss' : 'draw') : state.relationships
-  return { state: { ...state, world, backgroundWorld, relationships, manager, resolvedWeek: state.week,
+  return { state: { ...state, world, backgroundWorld, relationships, manager, dressingRoom, resolvedWeek: state.week,
     seasonLeagueGoals:(state.seasonLeagueGoals??0)+result.goals,
     seasonLeagueAssists:(state.seasonLeagueAssists??0)+result.assists,
     seasonLeagueAppearances:(state.seasonLeagueAppearances??0)+(result.minutes>0?1:0) },

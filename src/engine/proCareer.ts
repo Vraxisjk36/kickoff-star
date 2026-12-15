@@ -1,4 +1,6 @@
 import { recordProRelationship } from './proRelationships'
+import { createProManager, reviewManagerMatch, type ProManagerState } from './proManager'
+import { createDressingRoom, recordDressingRoomMatch, type DressingRoomState } from './proDressingRoom'
 import type { Player } from '../types/player'
 import type { LeagueWorld, Division, Fixture } from './league'
 import { batchSimDivisionRound, recordPlayerMatchResult, resetSchoolLeagueSeason } from './league'
@@ -74,6 +76,10 @@ export interface ProCareerState {
   payStatements?: ProPayStatement[]
   pendingBonus?: number
   relationships?: import('./proRelationships').ProRelationshipLedger
+  /** Persistent club manager relationship, introduced additively for legacy-save safety. */
+  manager?: ProManagerState
+  /** Persistent teammate chemistry; absent in older saves and initialized on demand. */
+  dressingRoom?: DressingRoomState
   scouting?: { requestedWeek: number; readyWeek: number; status: 'searching'|'ready'; candidates: ProMarketOffer[] } | null
   marketOffers?: ProMarketOffer[]
   talks?: { offer: ProMarketOffer; readyWeek: number; countered: boolean; stage?: 'personal'|'club-review'|'medical'|'ready'|'rejected'; history?: string[]; clubDecisionWeek?: number; medicalWeek?: number; rejectionReason?: string } | null
@@ -142,7 +148,7 @@ export function createProCareer(clubName: string, prestige = 4, associationId = 
   }
   const standings = teams.map(team => ({ teamId: team.id, teamName: team.name, teamShort: team.short, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, points: 0 }))
   const division: Division = { tier: 1, teams, standings, fixtures: rounds, matchRecords: [] }
-  return { associationId, openingTier:tier, world: { divisions: { 1: division, 2: { ...division, teams: [], standings: [], fixtures: [], matchRecords: [] }, 3: { ...division, teams: [], standings: [], fixtures: [], matchRecords: [] } }, playerDivision: 1, playerTeamId: own.id, kind: 'pro' }, season: 1, week: 1, welcomed: false }
+  return { associationId, openingTier:tier, world: { divisions: { 1: division, 2: { ...division, teams: [], standings: [], fixtures: [], matchRecords: [] }, 3: { ...division, teams: [], standings: [], fixtures: [], matchRecords: [] } }, playerDivision: 1, playerTeamId: own.id, kind: 'pro' }, season: 1, week: 1, welcomed: false, manager: createProManager(clubName, associationId), dressingRoom: createDressingRoom(own.id, own.notablePlayers) }
 }
 
 /** Professional calendars follow the number of fixtures in their competition.
@@ -188,11 +194,18 @@ export function resolveProMatch(state: ProCareerState, player: Player, result: {
       result.home ? result.scored : result.conceded, result.home ? result.conceded : result.scored,
       scheduled.id, state.activeCompetitionId)
     : state.backgroundWorld
+  const managerBase = state.manager ?? createProManager(state.world.divisions[1].teams.find(team => team.id === state.world.playerTeamId)?.name ?? 'Club', state.associationId ?? 'eng')
+  const manager = reviewManagerMatch(managerBase, { rating: result.rating, minutes: result.minutes, yellowCards: result.yellowCards, redCarded: result.redCarded, goals: result.goals, assists: result.assists, week: state.week })
+  const dressingRoom = recordDressingRoomMatch(state.dressingRoom, { clubId: state.world.playerTeamId,
+    roster: state.world.divisions[1].teams.find(team => team.id === state.world.playerTeamId)?.notablePlayers ?? [],
+    matchId: scheduled.id, week: state.week, won: result.scored > result.conceded,
+    drew: result.scored === result.conceded, rating: result.rating, goals: result.goals,
+    assists: result.assists, minutes: result.minutes })
   const relationships = opponentClub ? recordProRelationship(state.relationships, {
     id: `fixture:${scheduled.id}:${opponentClub}`, clubId: opponentClub, kind: 'fixture',
     description: `${result.scored}-${result.conceded} against ${result.opponent.name}` },
     result.scored > result.conceded ? 'win' : result.scored < result.conceded ? 'loss' : 'draw') : state.relationships
-  return { state: { ...state, world, backgroundWorld, relationships, resolvedWeek: state.week,
+  return { state: { ...state, world, backgroundWorld, relationships, manager, dressingRoom, resolvedWeek: state.week,
     seasonLeagueGoals:(state.seasonLeagueGoals??0)+result.goals,
     seasonLeagueAssists:(state.seasonLeagueAssists??0)+result.assists,
     seasonLeagueAppearances:(state.seasonLeagueAppearances??0)+(result.minutes>0?1:0) },
@@ -252,8 +265,12 @@ export function advanceProWeek(state: ProCareerState, player: Player): { state: 
   const impact = Math.round((Math.min(38, starts) * .11 + Math.min(22, contribution) * .19 -
     (starts < 8 ? 3 : 0)) * youthPrime)
   const reputation = seasonEnd ? Math.max(0, Math.min(100, (player.reputation ?? 20) + (state.freeAgentSinceWeek === undefined ? impact : -2))) : player.reputation
+  // The manager relationship feeds the existing coach-trust pathway, so
+  // sustained confidence (or a breakdown in trust) has real selection impact
+  // without creating a second, competing selection system.
+  const managerConfidence = ((state.manager?.trust ?? 50) - 50) / 10
   const coachTrust = seasonEnd ? Math.max(0, Math.min(100, (player.coachTrust ?? 50) +
-    (starts >= 24 ? 5 : starts >= 10 ? 1 : -6))) : player.coachTrust
+    (starts >= 24 ? 5 : starts >= 10 ? 1 : -6) + Math.round(managerConfidence))) : player.coachTrust
   return {
     state: scheduleSeniorInternational({ ...forfeitSeniorInternational(state), world, seasonRecords, clubObjective,
       seasonLeagueGoals:seasonEnd?0:state.seasonLeagueGoals,

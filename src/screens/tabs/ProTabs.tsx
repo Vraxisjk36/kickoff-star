@@ -1,6 +1,7 @@
 import type { Player } from '../../types/player'
 import type { HubTab } from '../../components/navItems'
 import { proFixture } from '../../engine/proCareer'
+import { dressingRoomSummary } from '../../engine/proDressingRoom'
 import { sortStandings } from '../../engine/league'
 import { toOvr, computeCurrentAbility } from '../../engine/rating'
 import { getAgent } from '../../engine/agents'
@@ -33,6 +34,7 @@ export default function ProTabs({ player, tab, onGoTo, onOpenInbox, onOpenEnergy
   const division = pro.world.divisions[1]
   const club = division.teams.find(t => t.id === pro.world.playerTeamId)!
   const fixture = proFixture(pro)
+  const dressingRoom = dressingRoomSummary(pro.dressingRoom)
   const opponent = division.teams.find(t => t.id === (fixture?.homeTeamId === club.id ? fixture?.awayTeamId : fixture?.homeTeamId))
   const table = sortStandings(division.standings)
   const row = table.find(r => r.teamId === club.id)!
@@ -142,6 +144,13 @@ export default function ProTabs({ player, tab, onGoTo, onOpenInbox, onOpenEnergy
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/50"><div className="h-full rounded-full bg-ks-gold" style={{width: `${pro.manager.trust}%`}} /></div>
         <p className="mt-2 text-xs text-ks-muted">{pro.manager.recentReviews.at(-1)?.text ?? 'Your manager is still forming an opinion of you.'}</p>
+      </section>}
+      {pro.dressingRoom && <section className="rounded-xl border border-ks-border bg-[#111710] p-3">
+        <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-display tracking-wider text-ks-gold">DRESSING ROOM</p><h2 className="mt-1 text-sm font-display text-ks-ink">Squad chemistry</h2></div><strong className="text-lg font-display text-ks-gold">{dressingRoom.average}<span className="text-[9px] text-ks-muted"> / 100</span></strong></div>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/50"><div className="h-full rounded-full bg-ks-gold" style={{width:`${dressingRoom.average}%`}} /></div>
+        <p className="mt-2 text-xs text-ks-muted">{dressingRoom.best ? `Closest connection: ${dressingRoom.best.name} · ${dressingRoom.best.position}` : 'Your teammates are still getting to know you.'}</p>
+        {dressingRoom.strained && <p className="mt-1 text-xs text-amber-300">Tension with {dressingRoom.strained.name} is growing. Results and performances can help repair it.</p>}
+        <p className="mt-2 text-[10px] text-ks-muted">{pro.dressingRoom.recentEvents.at(-1)?.text ?? 'Your first results will shape the mood around the club.'}</p>
       </section>}
       <nav aria-label="Home sections" className="grid grid-cols-3 gap-1 rounded-xl border border-ks-border p-1 bg-[#0f120e]">
         {(['overview','schedule','updates'] as const).map(view=><button key={view} onClick={()=>setHomeView(view)} aria-current={homeView===view?'page':undefined} className={`rounded-lg min-h-11 py-2.5 text-[11px] font-display uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ks-gold ${homeView===view?'bg-ks-gold text-ks-black':'text-ks-muted'}`}>{view}</button>)}

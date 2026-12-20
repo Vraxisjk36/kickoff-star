@@ -79,7 +79,7 @@ export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }
     id: nationalOpponent.id, name: nationalOpponent.name, short: nationalOpponent.short } : cupClub ? { ...calibrateSeniorTeam(generateTeam(Math.max(3, Math.min(8, Math.round(cupClub.reputation / 12)))),cupClub.reputation),
     id: cupClub.id, name: cupClub.name, short: cupClub.name.split(' ').map(word => word[0]).join('').slice(0, 3).toUpperCase() }
     : warmupOpponent ?? division.teams.find(t => t.id === (home ? fixture?.awayTeamId : fixture?.homeTeamId))
-  const matchReady = !!national || (pro.freeAgentSinceWeek === undefined && (!!preseason || !!cup || (!!fixture && pro.resolvedWeek !== pro.week)))
+  const matchReady = !!opponent && (!!national || (pro.freeAgentSinceWeek === undefined && (!!preseason || !!cup || (!!fixture && pro.resolvedWeek !== pro.week))))
   const destination = PRO_CAREER_DESTINATIONS.find(item => item.id === (pro.associationId ?? 'eng'))
   const internationalLabel = ({ qualifier: 'Championship Qualifier', 'finals-group': 'Championship Finals · Group Stage', continental: 'Regional Nations Series', semifinal: 'Championship Semifinal', final: 'International Championship Final', 'third-place': 'Championship Third Place', friendly: 'International Friendly' } as Record<string,string>)[national?.competition ?? 'friendly']
   const label = preseason ? 'PRESEASON FRIENDLY · TRAINING CAMP' : national ? `${getNation(national.nationId).name} · ${internationalLabel}` : cup ? cupLabel(cup) : pro.activeCompetitionId
@@ -96,7 +96,7 @@ export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }
     (fixture ? pro.backgroundWorld?.fixtures[fixture.id]?.kickoffDate : undefined)
   const matchDay = proMatchDay(pro,kind,matchDate)
   const day = pro.day ?? 0
-  const canTrain = proTrainingAvailable(day,matchDay) &&
+  const canTrain = proTrainingAvailable(day,matchReady ? matchDay : 6) &&
     !(pro.trainedDays??[]).includes(day) && !player.injury?.weeksRemaining && player.fitness.stamina>=12
   const beginTraining=()=>{if(canTrain)setMode('training')}
   const sitOut=()=>{

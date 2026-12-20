@@ -30,6 +30,7 @@ export default function App() {
   const language = useLanguage()
   const [screen, setScreen] = useState<Screen>('splash')
   const [chosenSchool, setChosenSchool] = useState<School | null>(null)
+  const loadingCareer = useRef(false)
   const screenRef = useRef<Screen>(screen)
   screenRef.current = screen
   const player = useCareerStore((s) => s.player)
@@ -91,7 +92,17 @@ export default function App() {
   }
 
   const enterLoadedCareer = async (slot: SaveSlotId, push = true) => {
-    await loadFromSlot(slot)
+    if (loadingCareer.current) return
+    loadingCareer.current = true
+    try {
+      await loadFromSlot(slot)
+    } catch (error) {
+      console.error('[kickoff-star] unable to load career', error)
+      window.alert('Unable to load this career. Please try again or select another save.')
+      return
+    } finally {
+      loadingCareer.current = false
+    }
     const p = useCareerStore.getState().player
     if (!p) {
       replace('menu')
@@ -108,7 +119,11 @@ export default function App() {
   }
 
   const handleContinue = async () => {
-    const saves = (await listSaves()).filter((s): s is NonNullable<typeof s> => !!s)
+    const saves = (await listSaves().catch(error => {
+      console.error('[kickoff-star] unable to list saves', error)
+      window.alert('Unable to access saved careers. Please try again.')
+      return []
+    })).filter((s): s is NonNullable<typeof s> => !!s)
     if (saves.length === 0) return
     const latest = [...saves].sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt))[0]
     await enterLoadedCareer(latest.slotId)

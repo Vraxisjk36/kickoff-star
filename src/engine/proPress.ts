@@ -40,5 +40,36 @@ export function resolvePressChoice(moment: PressMoment, choice: PressChoice): {
     : choice === 'confident'
       ? { reputationDelta: 3, trustDelta: 0, consequence: 'Your ambition excites supporters and raises expectations.' }
       : { reputationDelta: 5, trustDelta: -6, consequence: 'The headlines explode, but the manager questions your judgement.' }
-  return { ...outcome, history: { id: moment.id, choice, headline: moment.headline, consequence: outcome.consequence } }
+  // Context-specific tradeoffs: the same public attitude has different effects
+  // depending on the subject of the interview.
+  const week = Number(moment.id.split(':').pop())
+  const variants: Record<number, Record<PressChoice, typeof outcome>> = {
+    5: {
+      humble: { reputationDelta: 1, trustDelta: 2, consequence: 'Your realistic promises reassure the coaching staff.' },
+      confident: { reputationDelta: 4, trustDelta: 1, consequence: 'Supporters embrace your ambitious season targets.' },
+      controversial: { reputationDelta: 5, trustDelta: -4, consequence: 'Your bold predictions put the dressing room under pressure.' },
+    },
+    14: {
+      humble: { reputationDelta: 0, trustDelta: 5, consequence: 'The manager appreciates your willingness to earn your place.' },
+      confident: { reputationDelta: 2, trustDelta: 1, consequence: 'You welcome competition without undermining teammates.' },
+      controversial: { reputationDelta: 3, trustDelta: -8, consequence: 'Public criticism of selection decisions frustrates the manager.' },
+    },
+    18: {
+      humble: { reputationDelta: 3, trustDelta: 2, consequence: 'Fans appreciate your acknowledgement of their support.' },
+      confident: { reputationDelta: 5, trustDelta: 0, consequence: 'Your promise to deliver energises the supporters.' },
+      controversial: { reputationDelta: -3, trustDelta: -3, consequence: 'Your response alienates sections of the fanbase.' },
+    },
+    29: {
+      humble: { reputationDelta: 1, trustDelta: 4, consequence: 'The coaching staff welcomes your calm approach to pressure.' },
+      confident: { reputationDelta: 4, trustDelta: 1, consequence: 'Your confidence gives the club a positive headline.' },
+      controversial: { reputationDelta: 4, trustDelta: -7, consequence: 'Your comments create unwanted tension before crucial fixtures.' },
+    },
+    34: {
+      humble: { reputationDelta: 2, trustDelta: 4, consequence: 'Your commitment to collective success earns respect.' },
+      confident: { reputationDelta: 4, trustDelta: 0, consequence: 'Your individual ambitions become a talking point.' },
+      controversial: { reputationDelta: 5, trustDelta: -5, consequence: 'Your focus on personal glory divides opinion.' },
+    },
+  }
+  const resolved = variants[week]?.[choice] ?? outcome
+  return { ...resolved, history: { id: moment.id, choice, headline: moment.headline, consequence: resolved.consequence } }
 }

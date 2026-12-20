@@ -1,11 +1,11 @@
-name: Kickoff Star V20 Signed Release AAB
+name: Kickoff Star V21 Signed Release AAB
 
 on:
   workflow_dispatch:
   pull_request:
     branches: [v3.2-match-engine-redesign]
   push:
-    branches: [codex/v32-v4-unified]
+    branches: [codex/v32-v4-unified, release/v6.0-v21]
 
 jobs:
   pyramid-integrity:
@@ -67,8 +67,8 @@ jobs:
           AAB=android/app/build/outputs/bundle/release/app-release.aab
           test -s "$AAB"
           grep -q 'applicationId "com.vraxis.kickoffstar"' android/app/build.gradle
-          grep -q 'versionCode 20' android/app/build.gradle
-          grep -q 'versionName "5.12.0"' android/app/build.gradle
+          grep -q 'versionCode 21' android/app/build.gradle
+          grep -q 'versionName "6.0"' android/app/build.gradle
           grep -q 'minifyEnabled true' android/app/build.gradle
           grep -q 'shrinkResources true' android/app/build.gradle
           grep -q "playServicesAdsVersion = '25.5.0'" android/variables.gradle
@@ -89,6 +89,6 @@ jobs:
       - name: Upload signed AAB
         uses: actions/upload-artifact@v4
         with:
-          name: kickoff-star-v20-signed-aab
+          name: kickoff-star-v21-signed-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 14

@@ -25,6 +25,15 @@ import { nextProMilestone } from '../engine/proMilestones'
 import { showSeasonInterstitial } from '../engine/ads'
 import { professionalSeasonWeeks } from '../engine/proCareer'
 
+type MatchBall = { id:string; opponent:string; club:string; competition:string; season:number; week:number; goals:number; score:string }
+function readBalls(id:string):MatchBall[] {
+  try { const value=JSON.parse(localStorage.getItem('ks-match-balls:'+id)??'[]'); return Array.isArray(value)?value:[] } catch { return [] }
+}
+function saveBall(id:string, ball:MatchBall) {
+  const balls=readBalls(id)
+  if(balls.some(item=>item.id===ball.id))return
+  try { localStorage.setItem('ks-match-balls:'+id,JSON.stringify([...balls,ball])) } catch(error) { console.warn('Unable to save match ball',error) }
+}
 type Result = Parameters<NonNullable<React.ComponentProps<typeof MatchScreen>['onComplete']>>[0]
 
 export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }) {
@@ -155,6 +164,7 @@ export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }
       assists:outcome.assists, rating:outcome.rating, minutes:outcome.minutes, energy:outcome.energy})
     else if (cup) completeCup(cup.id, outcome)
     else complete(outcome)
+    if(!preseason && result.goals>=3) saveBall(player.id,{id:[pro.season,pro.week,national?.id??cup?.id??fixture?.id??'league'].join(':'),opponent:opponent.name,club:activeTeam.name,competition:label,season:pro.season,week:pro.week,goals:result.goals,score:result.playerScore+'–'+result.opponentScore})
     setLastPerformance(result); setResult(null); setMode('hub')
   }} />
   return <div className="relative pb-36">
@@ -169,6 +179,10 @@ export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }
           {[['LAST RATING',lastPerformance.rating.toFixed(1)],['GOALS',lastPerformance.goals],['ASSISTS',lastPerformance.assists]].map(([label,value])=><div key={label} className="rounded-lg bg-black/40 p-2"><small className="block text-[9px] text-ks-muted">{label}</small><strong className="text-ks-gold font-display text-lg">{value}</strong></div>)}
         </div>}
       </div>
+      <details className="mt-3 rounded-xl border border-ks-border bg-[#101710] p-4">
+        <summary className="font-display text-ks-gold">MATCH BALL COLLECTION · {readBalls(player.id).length}</summary>
+        {readBalls(player.id).length===0?<p className="mt-2 text-xs text-ks-muted">Score a competitive hat-trick to earn your first match ball.</p>:readBalls(player.id).map(ball=><div key={ball.id} className="mt-3 border-t border-ks-border pt-3"><strong>⚽ {ball.goals} goals vs {ball.opponent}</strong><p className="text-xs text-ks-muted">{ball.club} · {ball.score} · Season {ball.season}, week {ball.week} · {ball.competition}</p></div>)}
+      </details>
     </section>}
     <div className="career-continue fixed right-3 z-20 w-[min(76vw,290px)] pointer-events-none" style={{ bottom: 'calc(var(--safe-bottom) + 5.2rem)' }}>
       <button className="pointer-events-auto w-full truncate bg-gradient-to-r from-[#d4af37] to-[#f2d979] text-[#15170e] font-display tracking-wide rounded-full border border-[#fff2aa]/50 px-3 py-3 text-[11px] shadow-[0_6px_25px_rgba(0,0,0,.7)] active:scale-[.98] transition-transform" onClick={() => matchReady && day === matchDay ? (!player.injury && !(player.suspensionMatches ?? 0) && player.fitness.stamina >= 30 ? setMode('matchday') : sitOut()) : canTrain ? setMode('training') : advance()}>

@@ -93,6 +93,7 @@ export default function MatchScreen({ player, playerTeam, opponent, playerIsHome
   const [muted, setMutedUi] = useState(isMuted())
   const [speed, setSpeed] = useState<1 | 2 | 3>(1)
   const [displayMinute, setDisplayMinute] = useState(0)
+  const [manualPause, setManualPause] = useState(false)
   const [celebration, setCelebration] = useState<{ kind: CelebrationKind; minute: number; ratingDelta?: number } | null>(null)
   const [halfTimeShown, setHalfTimeShown] = useState(false)
   const halfTimeSeen = useRef(false)
@@ -162,7 +163,7 @@ export default function MatchScreen({ player, playerTeam, opponent, playerIsHome
 
 
   useEffect(() => {
-    const paused = showMoment || captainMoment !== null || revealed !== null || matchOver || celebration !== null || halfTimeShown
+    const paused = manualPause || showMoment || captainMoment !== null || revealed !== null || matchOver || celebration !== null || halfTimeShown
     if (paused) return
     if (caughtUp && !state.finished && !moment) {
       runSim()
@@ -174,7 +175,7 @@ export default function MatchScreen({ player, playerTeam, opponent, playerIsHome
     }, BASE_TICK_MS / speed)
     return () => window.clearInterval(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [caughtUp, showMoment, captainMoment, revealed, matchOver, celebration, halfTimeShown, speed, state.minute, state.finished, moment])
+  }, [manualPause, caughtUp, showMoment, captainMoment, revealed, matchOver, celebration, halfTimeShown, speed, state.minute, state.finished, moment])
 
   const lastVisibleEvent = visibleEvents[visibleEvents.length - 1]
   useEffect(() => {
@@ -219,7 +220,7 @@ export default function MatchScreen({ player, playerTeam, opponent, playerIsHome
     // inherit rating movement from unrelated decisions between celebrations.
     const ratingDelta=lastKind==='player-goal' ? Math.max(0,state.playerRating-priorGoalRating.current) : undefined
     if(lastKind==='player-goal') priorGoalRating.current=state.playerRating
-    setCelebration({ kind: lastKind, minute: state.minute, ratingDelta })
+    setCelebration({ kind: lastKind, minute: newGoals[newGoals.length - 1].minute, ratingDelta })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealedGoals, state.homeScore, state.awayScore, state.playerGoals, state.playerAssists, state.minute, playerIsHome])
 
@@ -366,6 +367,7 @@ export default function MatchScreen({ player, playerTeam, opponent, playerIsHome
       <div className="match-broadcast relative z-10 px-5 pt-5 max-w-md mx-auto w-full">
         <div className="flex items-center justify-between mb-2">
           <div className="playback-selector" aria-label="Match playback speed">
+            {!matchOver && <button aria-label={manualPause ? 'Resume match' : 'Pause match'} aria-pressed={manualPause} onClick={() => setManualPause(v => !v)}>{manualPause ? '▶' : 'Ⅱ'}</button>}
             {!matchOver && SPEEDS.map(value=><button key={value} aria-label={`Playback speed ${value} times`} aria-pressed={speed===value} onClick={()=>setSpeed(value)}>{value}×</button>)}
           </div>
           <div className="broadcast-clock" aria-label="Match clock"><small>{matchOver ? 'FULL TIME' : halfTimeShown ? 'HALF TIME' : displayMinute > 45 ? 'SECOND HALF' : 'FIRST HALF'}</small><strong>{matchOver ? 'FT' : halfTimeShown ? 'HT' : clockLabel}</strong></div>

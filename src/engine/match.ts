@@ -267,8 +267,13 @@ function resolveDrive(state: MatchState): DriveResult {
   const homeAdv = state.playerIsHome ? 1.12 : 0.94
 
   // Possession allocation weighted by midfield + momentum (Section 1)
-  const ptMid = pt.ratings.midfield * momentumFactor(state.momentum, true) * homeAdv
-  const oppMid = opp.ratings.midfield * momentumFactor(state.momentum, false)
+  const scoreDiff = state.playerIsHome ? state.homeScore - state.awayScore : state.awayScore - state.homeScore
+  // Late trailing sides push forward; leading sides concede territory but protect their box.
+  const urgency = state.minute >= 70 ? Math.min(0.12, (state.minute - 70) * 0.006) : 0
+  const ptUrgency = scoreDiff < 0 ? 1 + urgency : scoreDiff > 0 ? 1 - urgency / 2 : 1
+  const oppUrgency = scoreDiff > 0 ? 1 + urgency : scoreDiff < 0 ? 1 - urgency / 2 : 1
+  const ptMid = pt.ratings.midfield * momentumFactor(state.momentum, true) * homeAdv * ptUrgency
+  const oppMid = opp.ratings.midfield * momentumFactor(state.momentum, false) * oppUrgency
   const owner: DriveOwner = rand() < ptMid / (ptMid + oppMid) ? 'player-team' : 'opponent'
 
   const attacker = owner === 'player-team' ? pt : opp
@@ -279,7 +284,8 @@ function resolveDrive(state: MatchState): DriveResult {
   // third / 11% clear, which over ~26 drives yields only ~1.4 clear chances for
   // the player's team — the engine was mathematically incapable of giving a
   // player a normal match's involvement.
-  const survivalChance = clamp(0.68 - (defender.ratings.defense - 50) / 200, 0.3, 0.9)
+  const attackerTrailing = owner === 'player-team' ? scoreDiff < 0 : scoreDiff > 0
+  const survivalChance = clamp(0.68 - (defender.ratings.defense - 50) / 200 + (attackerTrailing ? -urgency / 3 : scoreDiff !== 0 ? urgency / 3 : 0), 0.3, 0.9)
   if (rand() > survivalChance) {
     return { owner, reached: 'stalled', tier: null }
   }

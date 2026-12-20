@@ -123,9 +123,10 @@ export default function App() {
       console.error('[kickoff-star] unable to list saves', error)
       window.alert('Unable to access saved careers. Please try again.')
       return []
-    })).filter((s): s is NonNullable<typeof s> => !!s)
+    })).flatMap(s => s == null ? [] : [s])
     if (saves.length === 0) return
-    const latest = [...saves].sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt))[0]
+    const latest = [...saves].sort((a, b) => Date.parse(b?.savedAt ?? '') - Date.parse(a?.savedAt ?? ''))[0]
+    if (!latest) return
     await enterLoadedCareer(latest.slotId)
   }
 

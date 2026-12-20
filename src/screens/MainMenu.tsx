@@ -28,7 +28,9 @@ export default function MainMenu({ onNewCareer, onContinue, onLoadCareer, onOpen
   const t = useTranslate()
 
   useEffect(() => {
-    listSaves().then((saves) => setHasSave(saves.some(Boolean)))
+    let active = true
+    listSaves().then((saves) => { if (active) setHasSave(saves.some(Boolean)) }).catch(error => console.warn('Unable to read career saves', error))
+    return () => { active = false }
   }, [])
 
   const handleClick = (action: Action) => {
@@ -63,7 +65,7 @@ export default function MainMenu({ onNewCareer, onContinue, onLoadCareer, onOpen
 
         <div className="flex flex-col gap-2 my-6 max-w-md main-stage-actions">
           {MENU_ITEMS(hasSave).map((item) => {
-            const primary = item.action === 'new'
+            const primary = item.action === (hasSave ? 'continue' : 'new')
             return (
               <button
                 key={item.label}
@@ -85,8 +87,8 @@ export default function MainMenu({ onNewCareer, onContinue, onLoadCareer, onOpen
         <div>
           <div className="max-w-xs mb-6 text-ks-ink italic">“{t('Every legend started somewhere.')}”</div>
           <div className="flex items-center justify-between pt-4 border-t border-ks-border/40 max-w-md">
-            <span className="text-ks-muted text-[10px] tracking-wider">{t('PHASE 1 COMPLETE')}</span>
-            <span className="text-ks-muted text-[10px] tracking-wider">V5.11 · {t('RELEASE')}</span>
+            <span className="text-ks-muted text-[10px] tracking-wider">{t('CAREER EDITION')}</span>
+            <span className="text-ks-muted text-[10px] tracking-wider">V6.0 · {t('RELEASE')}</span>
           </div>
         </div>
       </div>

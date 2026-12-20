@@ -43,6 +43,15 @@ function saveManagerMessage(id:string,message:ManagerMessage) {
   if(messages.some(m=>m.id===message.id))return
   try { localStorage.setItem('ks-manager-mail:'+id,JSON.stringify([message,...messages].slice(0,100))) } catch(error) { console.warn('Unable to save manager message',error) }
 }
+function awardRanking(records:import('../engine/matchLedger').MatchRecord[]){
+  const totals=new Map<string,{id:string;name:string;games:number;rating:number;goals:number;assists:number}>()
+  for(const match of records)for(const line of match.lines){
+    if(line.minutes<=0)continue
+    const row=totals.get(line.playerId)??{id:line.playerId,name:line.name,games:0,rating:0,goals:0,assists:0}
+    row.games++;row.rating+=line.rating;row.goals+=line.goals;row.assists+=line.assists;totals.set(row.id,row)
+  }
+  return [...totals.values()].filter(row=>row.games>=2).map(row=>({...row,average:row.rating/row.games,score:row.rating/row.games+Math.min(.6,(row.goals+row.assists*.6)/row.games*.2)})).sort((a,b)=>b.score-a.score||b.games-a.games||a.id.localeCompare(b.id))
+}
 type Result = Parameters<NonNullable<React.ComponentProps<typeof MatchScreen>['onComplete']>>[0]
 
 export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }) {
@@ -87,6 +96,17 @@ export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }
   if (!player?.proCareer) return null
   const pro = player.proCareer
   const world = pro.world
+  const leagueRecords=[...(world.matchHistory??[]),...(world.divisions[1].matchRecords??[])].filter(m=>m.competitionId==='proLeague')
+  const uniqueRecords=[...new Map(leagueRecords.map(m=>[m.season+':'+m.id,m])).values()]
+  const periods=[...new Set(uniqueRecords.map(m=>m.season+':'+Math.floor((m.week-1)/4)))].map(key=>{
+    const [season,period]=key.split(':').map(Number)
+    const ranking=awardRanking(uniqueRecords.filter(m=>m.season===season&&Math.floor((m.week-1)/4)===period))
+    return {key,season,period,ranking}
+  }).filter(p=>p.ranking.length>=2&&(p.season<pro.season||p.season===pro.season&&p.period<Math.floor((pro.week-1)/4))).sort((a,b)=>b.season-a.season||b.period-a.period)
+  const awards=periods.filter(p=>p.ranking[0]?.id===player.id)
+  const currentRanking=awardRanking(uniqueRecords.filter(m=>m.season===pro.season))
+  const ownRank=currentRanking.findIndex(p=>p.id===player.id)
+  const rival=ownRank>=0?currentRanking[ownRank===0?1:ownRank-1]:undefined
   const division = world.divisions[1]
   const team = division.teams.find(t => t.id === world.playerTeamId)!
   const national = pro.international?.pending
@@ -204,6 +224,15 @@ export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }
       <details className="mt-3 rounded-xl border border-ks-border bg-[#101710] p-4">
         <summary className="font-display text-ks-gold">MANAGER INBOX · {readManagerMessages(player.id).length}</summary>
         {readManagerMessages(player.id).length===0?<p className="mt-2 text-xs text-ks-muted">Your manager will contact you as your career develops.</p>:readManagerMessages(player.id).map(message=><article key={message.id} className="mt-3 border-t border-ks-border pt-3"><strong>{message.subject}</strong><p className="text-xs text-ks-muted">Season {message.season} · Week {message.week}</p><p className="mt-1 text-sm">{message.body}</p></article>)}
+      </details>
+      <details className="mt-3 rounded-xl border border-ks-border bg-[#101710] p-4">
+        <summary className="font-display text-ks-gold">PLAYER OF THE MONTH · {awards.length} WON</summary>
+        <p className="mt-2 text-xs text-ks-muted">Four-week league awards based on match ratings, goals and assists. At least two appearances required.</p>
+        {periods.slice(0,12).map(p=><article key={p.key} className="mt-3 border-t border-ks-border pt-3"><strong>{p.ranking[0].name} · Season {p.season}, period {p.period+1}</strong>{p.ranking.slice(0,3).map((row,i)=><p key={row.id} className="text-sm">{i+1}. {row.name} · {row.average.toFixed(1)} rating · {row.goals} G / {row.assists} A</p>)}</article>)}
+      </details>
+      <details className="mt-3 rounded-xl border border-ks-border bg-[#101710] p-4">
+        <summary className="font-display text-ks-gold">PERSONAL RIVAL WATCH</summary>
+        {rival&&ownRank>=0?<div className="mt-3"><strong>{rival.name}</strong><p className="text-xs text-ks-muted">Closest competitor above you in the season performance ranking, or runner-up if you lead.</p><div className="grid grid-cols-2 gap-2 mt-3">{[currentRanking[ownRank],rival].map(row=><div key={row.id} className="rounded-lg bg-black/40 p-3"><strong>{row.name}</strong><p>{row.goals} goals · {row.assists} assists</p><p>{row.average.toFixed(1)} rating · {row.games} apps</p></div>)}</div></div>:<p className="mt-2 text-xs text-ks-muted">Complete two league appearances to enter the rivalry rankings.</p>}
       </details>
     </section>}
     <div className="career-continue fixed right-3 z-20 w-[min(76vw,290px)] pointer-events-none" style={{ bottom: 'calc(var(--safe-bottom) + 5.2rem)' }}>

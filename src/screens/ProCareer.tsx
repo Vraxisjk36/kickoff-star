@@ -46,6 +46,7 @@ export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }
   const [trainingReward, setTrainingReward] = useState<{xp:number;attrs:AttributeKey[]}|null>(null)
   const [autoResolve, setAutoResolve] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
+  const [lastPerformance, setLastPerformance] = useState<Result | null>(null)
   useEffect(() => { ensureLivingWorld() }, [ensureLivingWorld])
   const activePro = player?.proCareer
   const seasonLength = activePro ? professionalSeasonWeeks(activePro) : 44
@@ -154,10 +155,21 @@ export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }
       assists:outcome.assists, rating:outcome.rating, minutes:outcome.minutes, energy:outcome.energy})
     else if (cup) completeCup(cup.id, outcome)
     else complete(outcome)
-    setResult(null); setMode('hub')
+    setLastPerformance(result); setResult(null); setMode('hub')
   }} />
   return <div className="relative pb-36">
     <WeeklyHub tab={tab} onTabChange={setTab} onOpenOffers={() => setTab('club')} onExitToMenu={onExitToMenu} league={world} academyLeague={null} playerTeam={team} playerDivision={division} proCalendar={calendar} onProTrain={beginTraining} proMatchKind={kind} proMatchOpponent={opponent?.name} proMatchDate={matchDate} />
+    {tab === 'home' && <section className="v6-career-brief mx-auto max-w-md px-4 py-3" aria-label="Professional career briefing">
+      <div className="rounded-2xl border border-ks-gold/30 bg-[#101710] p-4">
+        <p className="text-[10px] tracking-widest text-ks-gold font-display">CAREER BRIEF · SEASON {pro.season} / WEEK {pro.week}</p>
+        <h2 className="font-display text-xl mt-1">{team.name}</h2>
+        <p className="text-sm text-ks-ink mt-2">{matchReady && opponent ? `${home ? 'Home' : 'Away'} fixture · ${opponent.name}` : 'Prepare for your next opportunity'}</p>
+        <p className="text-xs text-ks-muted mt-2">{player.injury ? 'Recovery is your priority.' : (player.suspensionMatches ?? 0) > 0 ? 'Suspended — prepare for your return.' : player.fitness.stamina < 30 ? 'Low energy — prioritise recovery.' : canTrain ? 'Training available today.' : 'Stay ready for the next fixture.'}</p>
+        {lastPerformance && <div className="grid grid-cols-3 gap-2 mt-4 text-center">
+          {[['LAST RATING',lastPerformance.rating.toFixed(1)],['GOALS',lastPerformance.goals],['ASSISTS',lastPerformance.assists]].map(([label,value])=><div key={label} className="rounded-lg bg-black/40 p-2"><small className="block text-[9px] text-ks-muted">{label}</small><strong className="text-ks-gold font-display text-lg">{value}</strong></div>)}
+        </div>}
+      </div>
+    </section>}
     <div className="career-continue fixed right-3 z-20 w-[min(76vw,290px)] pointer-events-none" style={{ bottom: 'calc(var(--safe-bottom) + 5.2rem)' }}>
       <button className="pointer-events-auto w-full truncate bg-gradient-to-r from-[#d4af37] to-[#f2d979] text-[#15170e] font-display tracking-wide rounded-full border border-[#fff2aa]/50 px-3 py-3 text-[11px] shadow-[0_6px_25px_rgba(0,0,0,.7)] active:scale-[.98] transition-transform" onClick={() => matchReady && day === matchDay ? (!player.injury && !(player.suspensionMatches ?? 0) && player.fitness.stamina >= 30 ? setMode('matchday') : sitOut()) : canTrain ? setMode('training') : advance()}>
         {matchReady && day===matchDay

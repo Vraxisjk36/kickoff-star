@@ -302,3 +302,12 @@ button{cursor:pointer}
 /* A short landscape window must scroll to every action on the title screen. */
 .main-stage{overflow-y:auto!important}
 @media(max-height:520px) and (orientation:landscape){.main-stage-content{min-height:max(100dvh,560px)}.main-stage-actions{margin-block:12px}.main-stage-title>div{font-size:clamp(45px,9vh,70px)}.route-stage>div{min-height:0}}
+
+/* V6: broadcast clarity and accessible mobile interaction */
+.v6-career-brief > div { background: radial-gradient(ellipse at 100% 0%, #d4af3718, transparent 65%), linear-gradient(145deg,#172219,#0b100c); box-shadow: 0 8px 28px #0006; }
+.v6-career-brief strong { font-variant-numeric: tabular-nums; }
+.match-broadcast .playback-selector button { min-width: 30px; min-height: 34px; }
+.match-broadcast .playback-selector button[aria-pressed="true"] { color:#f5db80; border-color:#d4af37; }
+button:focus-visible { outline: 2px solid #e8c85b; outline-offset: 3px; }
+.broadcast-clock strong, .ft-scoreline b { font-variant-numeric: tabular-nums; }
+@media (max-width:360px) { .match-broadcast { padding-inline: 12px; } .match-broadcast .playback-selector button { min-width: 26px; } }

@@ -34,6 +34,15 @@ function saveBall(id:string, ball:MatchBall) {
   if(balls.some(item=>item.id===ball.id))return
   try { localStorage.setItem('ks-match-balls:'+id,JSON.stringify([...balls,ball])) } catch(error) { console.warn('Unable to save match ball',error) }
 }
+type ManagerMessage = { id:string; subject:string; body:string; season:number; week:number }
+function readManagerMessages(id:string):ManagerMessage[] {
+  try { const data=JSON.parse(localStorage.getItem('ks-manager-mail:'+id)??'[]');return Array.isArray(data)?data:[] } catch { return [] }
+}
+function saveManagerMessage(id:string,message:ManagerMessage) {
+  const messages=readManagerMessages(id)
+  if(messages.some(m=>m.id===message.id))return
+  try { localStorage.setItem('ks-manager-mail:'+id,JSON.stringify([message,...messages].slice(0,100))) } catch(error) { console.warn('Unable to save manager message',error) }
+}
 type Result = Parameters<NonNullable<React.ComponentProps<typeof MatchScreen>['onComplete']>>[0]
 
 export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }) {
@@ -70,6 +79,11 @@ export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }
     const timer = window.setTimeout(() => { void showSeasonInterstitial(player.id, season, breakPoint) }, 900)
     return () => window.clearTimeout(timer)
   }, [player?.id, activePro?.season, activePro?.week, activePro?.day, mode, atMidseasonBreak, atEndseasonBreak])
+  useEffect(()=>{
+    if(!player||!activePro)return
+    const notice=player.injury ? {subject:'Recovery first',body:'Focus on rehabilitation. We need you fully fit before you return.'} : (player.suspensionMatches??0)>0 ? {subject:'Disciplinary reminder',body:'Use this suspension to reset. We expect better discipline when you return.'} : player.fitness.stamina<30 ? {subject:'Manage your workload',body:'Your energy is low. Prioritise recovery before the next fixture.'} : null
+    if(notice)saveManagerMessage(player.id,{...notice,id:[activePro.season,activePro.week,notice.subject].join(':'),season:activePro.season,week:activePro.week})
+  },[player?.id,player?.injury,player?.suspensionMatches,player?.fitness.stamina,activePro?.season,activePro?.week])
   if (!player?.proCareer) return null
   const pro = player.proCareer
   const world = pro.world
@@ -165,6 +179,10 @@ export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }
     else if (cup) completeCup(cup.id, outcome)
     else complete(outcome)
     if(!preseason && result.goals>=3) saveBall(player.id,{id:[pro.season,pro.week,national?.id??cup?.id??fixture?.id??'league'].join(':'),opponent:opponent.name,club:activeTeam.name,competition:label,season:pro.season,week:pro.week,goals:result.goals,score:result.playerScore+'–'+result.opponentScore})
+    if(!national&&!preseason&&result.minutesPlayed>0){
+      const feedback=result.goals>=3?{subject:'A match to remember',body:'Three or more goals in one match. Outstanding work.'}:result.rating>=8?{subject:'Excellent performance',body:'You set the standard today. Keep delivering performances like that.'}:result.rating<6?{subject:'Room for improvement',body:'That performance was below expectations. Work on your game before the next fixture.'}:result.redCarded?{subject:'Discipline matters',body:'Your dismissal hurt the team. We need you to stay composed.'}:null
+      if(feedback)saveManagerMessage(player.id,{...feedback,id:[pro.season,pro.week,cup?.id??fixture?.id??'league','feedback'].join(':'),season:pro.season,week:pro.week})
+    }
     setLastPerformance(result); setResult(null); setMode('hub')
   }} />
   return <div className="relative pb-36">
@@ -182,6 +200,10 @@ export default function ProCareer({ onExitToMenu }: { onExitToMenu: () => void }
       <details className="mt-3 rounded-xl border border-ks-border bg-[#101710] p-4">
         <summary className="font-display text-ks-gold">MATCH BALL COLLECTION · {readBalls(player.id).length}</summary>
         {readBalls(player.id).length===0?<p className="mt-2 text-xs text-ks-muted">Score a competitive hat-trick to earn your first match ball.</p>:readBalls(player.id).map(ball=><div key={ball.id} className="mt-3 border-t border-ks-border pt-3"><strong>⚽ {ball.goals} goals vs {ball.opponent}</strong><p className="text-xs text-ks-muted">{ball.club} · {ball.score} · Season {ball.season}, week {ball.week} · {ball.competition}</p></div>)}
+      </details>
+      <details className="mt-3 rounded-xl border border-ks-border bg-[#101710] p-4">
+        <summary className="font-display text-ks-gold">MANAGER INBOX · {readManagerMessages(player.id).length}</summary>
+        {readManagerMessages(player.id).length===0?<p className="mt-2 text-xs text-ks-muted">Your manager will contact you as your career develops.</p>:readManagerMessages(player.id).map(message=><article key={message.id} className="mt-3 border-t border-ks-border pt-3"><strong>{message.subject}</strong><p className="text-xs text-ks-muted">Season {message.season} · Week {message.week}</p><p className="mt-1 text-sm">{message.body}</p></article>)}
       </details>
     </section>}
     <div className="career-continue fixed right-3 z-20 w-[min(76vw,290px)] pointer-events-none" style={{ bottom: 'calc(var(--safe-bottom) + 5.2rem)' }}>
